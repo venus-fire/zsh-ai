@@ -28,6 +28,14 @@ _zsh_ai_query_ollama() {
     
     # Prepare the JSON payload
     local escaped_query=$(_zsh_ai_escape_json "$query")
+    # num_predict caps the reply. A small local model that starts explaining
+    # instead of answering will otherwise generate until it hits the context
+    # limit, which reads as a hung prompt at the widget. qwen3:4b took over two
+    # minutes on one request without this; the same model answers in 5s with a
+    # cap. Override with ZSH_AI_OLLAMA_MAX_TOKENS.
+    local max_tokens="${ZSH_AI_OLLAMA_MAX_TOKENS:-96}"
+    [[ "$max_tokens" == <1-> ]] || max_tokens=96
+
     local json_payload=$(cat <<EOF
 {
     "model": "$ZSH_AI_OLLAMA_MODEL",
@@ -36,7 +44,8 @@ _zsh_ai_query_ollama() {
     "stream": false,
     "think": false,
     "options": {
-        "temperature": 0.3
+        "temperature": 0.3,
+        "num_predict": ${max_tokens}
     }
 }
 EOF
